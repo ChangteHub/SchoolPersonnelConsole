@@ -1,7 +1,7 @@
 # 学校人员信息管理系统（控制台版）
 
 纯 C++17 控制台程序，全部使用标准库，无第三方依赖。用于课程设计答辩演示，
-与实验课代码风格一致；完整 Web 版见 C-plusplus-work 仓库。
+与实验课代码风格一致。完整 Web 版（浏览器界面 + C++ HTTP 后端 + SQLite，已部署上线）见公开仓库 https://github.com/ChangteHub/C-plusplus-work。
 
 ## 项目结构
 
