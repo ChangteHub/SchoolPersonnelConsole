@@ -1,0 +1,9 @@
+# CLion 构建产物与 IDE 配置
+cmake-build-*/
+.idea/
+# 编译产物
+*.exe
+*.o
+# 运行时数据文件(每人本地不同)
+school_data.txt
+accounts.txt
