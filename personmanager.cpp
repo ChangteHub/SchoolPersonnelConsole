@@ -18,6 +18,7 @@ using std::string;
 static const string kDataFile = "school_data.txt";     // 人员档案文件（题目要求存于文件）
 static const string kAccountFile = "accounts.txt";     // 登录账号文件（盐+散列，无明文密码）
 
+// 构造函数：启动时载入账号和人员档案；没有管理员时创建默认管理员
 PersonManager::PersonManager() {
     // 启动时自动加载已有数据，保证数据跨运行保留
     if (accounts.load()) {
@@ -30,10 +31,12 @@ PersonManager::PersonManager() {
     accounts.ensureDefaultAdmin();
 }
 
+// 析构函数：释放所有动态创建的人员对象
 PersonManager::~PersonManager() {
     clearPeople();
 }
 
+// 释放 vector 中的每个派生对象并清空容器，避免内存泄漏
 void PersonManager::clearPeople() {
     for (size_t i = 0; i < people.size(); ++i) {
         delete people[i];
@@ -49,15 +52,19 @@ int PersonManager::findIndexById(const string& id) const {
 }
 
 // 按类别从键盘录入新对象（供添加/修改/开户复用）
+// 按类别创建 Teacher/Admin/Undergraduate/Worker/GraduateStudent 并录入
 Person* PersonManager::inputPersonOfType(int choice) {
+    // 查询方式一：按唯一编号精确查找
     if (choice == 1) {
         Teacher* t = new Teacher();
         t->input();
         return t;
+    // 查询方式二：按姓名查找，可能有重名，全部显示
     } else if (choice == 2) {
         AdminStaff* a = new AdminStaff();
         a->input();
         return a;
+    // 查询方式三：按人员类别筛选
     } else if (choice == 3) {
         Undergraduate* u = new Undergraduate();
         u->input();
@@ -75,12 +82,14 @@ Person* PersonManager::inputPersonOfType(int choice) {
 }
 
 // 增删改后自动持久化，保证数据不因程序退出而丢失
+// 自动持久化：人员写 school_data.txt，账号写 accounts.txt
 void PersonManager::autoSave() {
     saveToFile(kDataFile);
     accounts.save();
 }
 
 // 添加人员（管理员）
+// 添加人员：选择类别、录入、检查编号唯一后加入容器并自动保存
 void PersonManager::addPerson() {
     cout << "\n===== 添加人员 =====\n";
     cout << "1. 教师\n";
@@ -91,6 +100,7 @@ void PersonManager::addPerson() {
     cout << "0. 返回\n";
     int choice = readInt("请选择类别: ");
 
+    // 根据菜单选择创建对应派生类对象，并完成该类别字段的录入
     Person* p = inputPersonOfType(choice);
     if (p == NULL) {
         ui::failure("无效选择！");
@@ -98,6 +108,7 @@ void PersonManager::addPerson() {
     }
 
     // 检查工号是否重复
+    // 开户前检查编号是否已有档案或账号，避免重复注册
     if (findIndexById(p->getId()) != -1) {
         ui::failure("工号或学号已存在，添加失败！");
         delete p;
@@ -107,12 +118,14 @@ void PersonManager::addPerson() {
         cout << "[提示] 该编号已有登录账号，档案添加后将自动绑定该账号。\n";
     }
 
+    // 编号唯一后加入容器，并立即写回数据文件
     people.push_back(p);
     ui::success("添加成功！");
     autoSave();  // 自动写入 school_data.txt
 }
 
 // 删除人员（管理员）
+// 删除人员：确认后释放对象、同步注销账号并自动保存
 void PersonManager::deletePerson() {
     cout << "\n===== 删除人员 =====\n";
     if (people.empty()) {
@@ -129,15 +142,19 @@ void PersonManager::deletePerson() {
         return;
     }
 
+    // 先显示待删除人员，要求管理员二次确认，避免误删
     cout << "找到以下人员:\n";
     cout << *people[idx] << "\n";
+    // 显示原档案，再按原类别重新录入全部字段
     people[idx]->display();
     string confirm;
     cout << "确认删除？(y/n): ";
     cin >> confirm;
     if (confirm == "y" || confirm == "Y") {
+        // 释放人员对象并从容器移除，同时注销绑定的登录账号
         delete people[idx];
         people.erase(people.begin() + idx);
+    // 已有账号时不再重复开通，由本人直接登录即可
         if (accounts.exists(id)) {
             accounts.remove(id);  // 档案删除连带注销登录账号
             cout << "已同步注销该编号的登录账号。\n";
@@ -150,6 +167,7 @@ void PersonManager::deletePerson() {
 }
 
 // 修改人员（管理员）
+// 修改人员：按原类型重新录入，编号变化时同步迁移登录账号
 void PersonManager::modifyPerson() {
     cout << "\n===== 修改人员 =====\n";
     if (people.empty()) {
@@ -181,6 +199,7 @@ void PersonManager::modifyPerson() {
     Person* p = inputPersonOfType(choice);
     if (p == NULL) return;
 
+    // 编号被修改时，检查新编号是否已被其他人占用
     if (p->getId() != id && findIndexById(p->getId()) != -1) {
         cout << "该工号或学号已被其他人使用，修改失败！\n";
         delete p;
@@ -188,6 +207,7 @@ void PersonManager::modifyPerson() {
     }
 
     delete people[idx];
+    // 释放旧对象，用新录入的对象替换，并处理账号编号迁移
     people[idx] = p;
     ui::success("修改成功！");
     // 编号变化时同步迁移登录账号
@@ -200,6 +220,7 @@ void PersonManager::modifyPerson() {
 }
 
 // 查询人员（管理员）
+// 查询人员：支持按编号、姓名或类别查询并显示详细档案
 void PersonManager::searchPerson() const {
     cout << "\n===== 查询人员 =====\n";
     if (people.empty()) {
@@ -255,6 +276,7 @@ void PersonManager::searchPerson() const {
 }
 
 // 打印表头
+// 打印人员表格表头，各列宽度与 displayRow 对齐
 static void printHeader() {
     std::ostringstream header;
     header << left << setw(16) << "类别"
@@ -272,6 +294,7 @@ static void printHeader() {
 }
 
 // 显示所有人员
+// 显示全部人员：基类指针调用虚函数，多态输出不同类别的字段
 void PersonManager::displayAll() const {
     cout << "\n===== 全部人员列表 =====\n";
     if (people.empty()) {
@@ -287,6 +310,7 @@ void PersonManager::displayAll() const {
 }
 
 // 统计信息
+// 统计人员构成、工资与平均年龄，并绘制文本柱状图
 void PersonManager::statistics() const {
     cout << "\n===== 统计信息 =====\n";
     int total = (int)people.size();
@@ -303,7 +327,7 @@ void PersonManager::statistics() const {
         ageSum += people[i]->getAge();
     }
 
-    // 简单可视化：文本柱状图展示人员构成（实验十二思想的控制台呈现）
+    // 简单可视化：用文本柱状图展示人员构成
     int maxCount = std::max(std::max(teacherCount, adminCount),
                             std::max(studentCount, workerCount));
     cout << std::endl << "--- 人员构成柱状图 ---" << std::endl;
@@ -318,6 +342,7 @@ void PersonManager::statistics() const {
     cout << "学生人数: " << studentCount << "\n";
     cout << "普通工作者人数: " << workerCount << "\n";
     cout << fixed << setprecision(2);
+    // 工资统计只累加教师、行政人员和普通工作者，学生不计入
     cout << "教职工工资总额: " << totalSalary << "\n";
     if (total > 0) {
         cout << "平均年龄: " << fixed << setprecision(1)
@@ -329,6 +354,7 @@ void PersonManager::statistics() const {
 }
 
 // 按年龄排序(升序)
+// 按年龄升序排序：复制指针数组后排序，不改变原容器顺序
 void PersonManager::sortByAge() const {
     cout << "\n===== 按年龄排序(升序) =====\n";
     if (people.empty()) {
@@ -336,6 +362,7 @@ void PersonManager::sortByAge() const {
         return;
     }
     vector<Person*> tmp = people;
+    // 复制指针数组后排序，避免改变原容器的显示顺序
     std::sort(tmp.begin(), tmp.end(),
               [](Person* a, Person* b) { return a->getAge() < b->getAge(); });
     printHeader();
@@ -346,6 +373,7 @@ void PersonManager::sortByAge() const {
 }
 
 // 按工资排序(降序)
+// 按工资降序排序：学生不参与工资排序，统一排在最后
 void PersonManager::sortBySalary() const {
     cout << "\n===== 按工资排序(降序) =====\n";
     if (people.empty()) {
@@ -353,6 +381,7 @@ void PersonManager::sortBySalary() const {
         return;
     }
     vector<Person*> tmp = people;
+    // 工资降序排序；学生不领工资，统一排在最后
     std::sort(tmp.begin(), tmp.end(),
               [](Person* a, Person* b) {
                   if (dynamic_cast<Student*>(a) || dynamic_cast<Student*>(b))
@@ -367,7 +396,9 @@ void PersonManager::sortBySalary() const {
 }
 
 // 保存到文件（ofstream 文本输出，Person::save 虚函数多态写入）
+// 保存人员：ofstream 逐行调用多态 save() 写出文本文件
 void PersonManager::saveToFile(const string& filename) const {
+    // 以文本方式打开文件；派生类的 save() 负责写出各自字段
     ofstream ofs(filename.c_str());
     if (!ofs) {
         cout << "无法打开文件进行写入: " << filename << "\n";
@@ -381,12 +412,14 @@ void PersonManager::saveToFile(const string& filename) const {
 }
 
 // 从文件加载（ifstream 逐行读入，createPersonFromLine 多态重建对象）
+// 加载人员：ifstream 逐行读取，按类别重建派生对象
 void PersonManager::loadFromFile(const string& filename) {
     ifstream ifs(filename.c_str());
     if (!ifs) {
         cout << "无法打开文件: " << filename << "\n";
         return;
     }
+    // 加载前先清空当前内存中的记录，避免重复
     clearPeople();  // 加载前清空现有数据
     string line;
     while (getline(ifs, line)) {
@@ -406,10 +439,12 @@ void PersonManager::loadFromFile(const string& filename) {
 }
 
 // 根据一行文本创建人员对象（多态重建）
+// 解析一行人员记录：首字段为 Teacher/Admin/Student/Graduate/Worker
 Person* PersonManager::createPersonFromLine(const string& line) const {
     vector<string> f = split(line, '|');
     if (f.empty()) return NULL;
 
+    // 根据首字段判断类别，再用剩余字段调用对应构造函数
     if (f[0] == "Teacher" && f.size() >= 9) {
         return new Teacher(f[1], f[2], f[3], atoi(f[4].c_str()),
                            f[5], f[6], f[7], atof(f[8].c_str()));
@@ -429,6 +464,7 @@ Person* PersonManager::createPersonFromLine(const string& line) const {
 }
 
 // 新密码输入：两次一致且不少于 6 位
+// 输入新密码：长度不少于 6 位，且两次输入必须一致
 bool PersonManager::inputNewPassword(string& password) {
     cout << "设置密码（不少于 6 位，不能含空格）: ";
     cin >> password;
@@ -447,6 +483,7 @@ bool PersonManager::inputNewPassword(string& password) {
 }
 
 // 开户（未登录自助）：录入档案 + 设置密码，档案与账号一起建立
+// 开户：录入档案 + 设置密码，人员和账号一起写入文件
 void PersonManager::registerAccount() {
     cout << "\n===== 开户 =====\n";
     cout << "1. 教师\n2. 行政人员\n3. 学生\n4. 普通工作者\n5. 研究生\n0. 返回\n";
@@ -476,12 +513,14 @@ void PersonManager::registerAccount() {
     }
 
     people.push_back(p);
+    // 档案和账号一起建立：先生成盐和散列，再写入两个数据文件
     accounts.create(p->getId(), password);  // 生成盐并保存散列
     ui::success("开户成功！请使用本人编号和密码登录。");
     autoSave();
 }
 
 // 管理员为已有档案开通账号
+// 管理员为已有档案开通账号：档案必须存在且尚未注册
 void PersonManager::provisionAccount() {
     cout << "\n===== 为已有档案开通账号 =====\n";
     if (people.empty()) {
@@ -506,6 +545,7 @@ void PersonManager::provisionAccount() {
 }
 
 // 个人销户：验证密码后删除本人档案与账号
+// 个人销户：确认后验证密码，删除本人档案与账号
 void PersonManager::cancelSelfAccount(const string& id) {
     int idx = findIndexById(id);
     if (idx == -1) {
@@ -513,6 +553,7 @@ void PersonManager::cancelSelfAccount(const string& id) {
         return;
     }
     string confirm;
+    // 销户属于不可恢复操作，必须再次确认并验证当前密码
     cout << "销户将删除本人档案与登录账号，且不可恢复！确认？(y/n): ";
     cin >> confirm;
     if (confirm != "y" && confirm != "Y") {
@@ -534,9 +575,11 @@ void PersonManager::cancelSelfAccount(const string& id) {
 }
 
 // 管理员菜单
+// 管理员菜单循环：处理人员管理、账号管理和统计排序
 void PersonManager::adminMenu(const string& adminId) {
     int choice = -1;
     do {
+    // 管理员菜单主循环：每次操作后回到菜单，选择 0 退出登录
         ui::banner("管理员模式：" + adminId);
 
 
@@ -583,9 +626,11 @@ void PersonManager::adminMenu(const string& adminId) {
 }
 
 // 个人菜单：登录后查看本人相关资料（题目要求 1）
+// 个人菜单循环：查看本人资料、修改密码、销户
 void PersonManager::personalMenu(const string& id) {
     int choice = -1;
     do {
+    // 个人菜单主循环：只操作本人资料，选择 0 退出登录
         ui::banner("个人模式：" + id);
 
 
@@ -624,6 +669,7 @@ void PersonManager::personalMenu(const string& id) {
 }
 
 // 登录主菜单（题目要求 1：开户、销户、登陆）
+// 登录主菜单：管理员登录、个人登录、开户、退出系统
 void PersonManager::menu() {
     int choice = -1;
     do {

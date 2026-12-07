@@ -11,6 +11,7 @@
 using namespace std;
 
 // 读取一个整数（带输入校验，非法输入会提示并重试；输入流结束则优雅退出）
+// 读取整数：循环提示直到得到合法输入；输入流结束（如管道）时退出程序
 inline int readInt(const string& prompt) {
     int value;
     while (true) {
@@ -30,6 +31,7 @@ inline int readInt(const string& prompt) {
 }
 
 // 读取一个双精度浮点数（带输入校验；输入流结束则优雅退出）
+// 读取浮点数：循环提示直到得到合法输入；输入流结束（如管道）时退出程序
 inline double readDouble(const string& prompt) {
     double value;
     while (true) {
@@ -49,6 +51,7 @@ inline double readDouble(const string& prompt) {
 }
 
 // 按分隔符拆分字符串（用于文件解析）
+// 按分隔符拆分字符串：用于解析文本文件中的一行记录
 inline vector<string> split(const string& s, char delim) {
     vector<string> tokens;
     string token;

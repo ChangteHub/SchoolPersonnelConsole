@@ -10,6 +10,7 @@
 #include "console_ui.h"
 #include <cstdlib>
 
+// 程序入口：初始化控制台编码与颜色支持，然后进入登录菜单
 int main() {
 #ifdef _WIN32
     // 设置控制台为 UTF-8 保证中文正常显示；开启 ANSI 转义支持（简单可视化）
@@ -21,7 +22,9 @@ int main() {
     }
 #endif
 
+    // 创建管理器：构造时自动加载数据文件并准备默认管理员
     PersonManager manager;
+    // 进入登录主菜单；菜单返回即程序结束
     manager.menu();
     return 0;
 }
